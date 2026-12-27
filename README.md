@@ -1,8 +1,8 @@
 # CookCraft API – A RESTful Recipe Management System
 
-**CookCraft API** is a RESTful backend web service for managing recipes, built with **Node.js**, **Express**, **SQLite** (`better-sqlite3`), and **Swagger/OpenAPI 3.0.3**.
+**CookCraft API** is a RESTful backend web service for managing recipes, built with **Node.js**, **Express**, **SQLite** (built-in `node:sqlite`), and **Swagger/OpenAPI 3.0.3**.
 
-It provides full **CRUD** operations (`POST`, `GET`, `PUT`, `PATCH`, `DELETE`), category filtering, keyword search, sorting, recipe statistics (`/stats`), validation with detailed field-level errors, consistent JSON responses, and an interactive Swagger UI page at `/api-docs`.
+It provides full **CRUD** operations (`POST`, `GET`, `PUT`, `PATCH`, `DELETE`), category filtering, keyword search, sorting, recipe statistics (`/stats`), validation with detailed field-level errors, consistent JSON responses, an interactive Swagger UI page at `/api-docs`, a companion recipe website at `/`, a Postman collection, Docker support, and a GitHub Actions CI pipeline.
 
 ---
 
@@ -14,6 +14,7 @@ It provides full **CRUD** operations (`POST`, `GET`, `PUT`, `PATCH`, `DELETE`), 
 - **Swagger UI (`swagger-ui-express`)** — Interactive OpenAPI 3.0.3 documentation at `/api-docs`
 - **CORS & dotenv** — Cross-origin support and environment variable loading
 - **Node Test Runner (`node --test`)** — Built-in automated API tests
+- **Docker & GitHub Actions** — Containerized run option and automated CI workflow
 
 ---
 
@@ -21,6 +22,21 @@ It provides full **CRUD** operations (`POST`, `GET`, `PUT`, `PATCH`, `DELETE`), 
 
 ```text
 cookcraft-api/
+├── .github/
+│   └── workflows/
+│       └── ci.yml              # GitHub Actions CI pipeline (tests, OpenAPI check, smoke test, Docker build)
+├── database/
+│   ├── schema.sql              # Standalone SQLite table schema
+│   └── seed.sql                # Sample Filipino recipes (idempotent SQL seed)
+├── postman/
+│   ├── cookcraft-api.postman_collection.json
+│   └── cookcraft-api.postman_environment.json
+├── public/
+│   ├── index.html              # CookCraft Recipe Manager website (extra feature)
+│   ├── styles.css              # Warm culinary styling
+│   └── app.js                  # Connects website UI to /api/v1/recipes
+├── scripts/
+│   └── export-openapi.js       # Generates openapi.json from src/docs/swagger.js
 ├── src/
 │   ├── server.js               # Entry point (loads .env, initializes DB, starts server on port 5000)
 │   ├── app.js                  # Express app, middleware, Swagger UI (/api-docs), routes, error handlers
@@ -35,17 +51,16 @@ cookcraft-api/
 │   │   └── errorHandler.js     # Invalid JSON (400), route not found (404), and global error handler (500)
 │   └── docs/
 │       └── swagger.js          # OpenAPI 3.0.3 specification
-├── public/
-│   ├── index.html              # CookCraft Recipe Manager website (extra feature)
-│   ├── styles.css              # Warm culinary styling
-│   └── app.js                  # Connects website UI to /api/v1/recipes
-├── scripts/
-│   └── export-openapi.js       # Generates openapi.json from src/docs/swagger.js
 ├── tests/
 │   └── recipes.test.js         # Automated API tests (10 test groups)
+├── .dockerignore
 ├── .env.example
 ├── .gitignore
+├── DEMO.md                     # Step-by-step live demo guide
+├── Dockerfile                  # Production container image (node:22-alpine)
+├── PRESENTATION.md             # Presentation outline & defense Q&A
 ├── openapi.json
+├── package-lock.json
 ├── package.json
 └── README.md
 ```
@@ -92,15 +107,25 @@ npm test
 npm run export:openapi
 ```
 
+### Run with Docker (Optional)
+
+```powershell
+docker build -t cookcraft-api .
+docker run --rm -p 5000:5000 cookcraft-api
+```
+
 ---
 
 ## User Guide
+
+See [DEMO.md](DEMO.md) for a step-by-step live demo script and [PRESENTATION.md](PRESENTATION.md) for defense talking points and Q&A.
 
 ### Endpoint Overview
 
 | Method | Endpoint | Description | Success Status |
 | --- | --- | --- | --- |
-| `GET` | `/` | API welcome message and links | `200 OK` |
+| `GET` | `/` | CookCraft Recipe Manager website | `200 OK` |
+| `GET` | `/api` | API welcome message and links | `200 OK` |
 | `GET` | `/health` | Check if the server is running | `200 OK` |
 | `POST` | `/api/v1/recipes` | Add a new recipe | `201 Created` |
 | `GET` | `/api/v1/recipes` | Get all recipes (`search`, `category`, `sort`, `order`) | `200 OK` |
