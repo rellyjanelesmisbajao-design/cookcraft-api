@@ -16,7 +16,7 @@ A concise outline and Q&A sheet to help you present and defend **CookCraft API �
 - **Database:** SQLite via built-in `node:sqlite` (zero native C++ build tools required)
 - **Documentation:** OpenAPI 3.0.3 + Swagger UI (`swagger-ui-express`)
 - **Testing:** Built-in Node.js test runner (`node --test`) + `fetch`
-- **DevOps:** Docker (`Dockerfile`, `.dockerignore`) & GitHub Actions CI (`.github/workflows/ci.yml`)
+- **DevOps:** Docker (`Dockerfile`, `.dockerignore`) & GitHub Actions CI/CD (`.github/workflows/ci-cd.yml`)
 
 ### Slide 3 — Architecture
 ```text
@@ -46,9 +46,9 @@ SQLite Database (src/db/database.js → cookcraft.db)
 | **Route Ordering** | `GET /stats` declared before `GET /:id` | Prevents Express from treating `"stats"` as a recipe UUID. |
 
 ### Slide 5 — Testing, Documentation & CI/CD
-- **Automated Tests:** 10 test groups covering CRUD, filtering, sorting, stats, invalid JSON, invalid UUIDs, empty `PATCH`, and unknown routes.
+- **Automated Tests:** 8 unit tests (`tests/unit.test.js`) + 10 integration test groups (`tests/recipes.test.js`) covering validation logic, CRUD, filtering, sorting, stats, invalid JSON, invalid UUIDs, empty `PATCH`, and unknown routes.
 - **API Docs:** Live interactive Swagger UI at `/api-docs` plus exported `openapi.json` and a ready-to-import Postman collection in `postman/`.
-- **CI Pipeline:** On every push or pull request to `main`, GitHub Actions runs `npm ci`, `npm test`, checks `openapi.json` stays current, smoke-tests `/health` and `/api/v1/recipes`, and verifies the Docker image builds.
+- **CI/CD Pipeline:** On push to `main` / `feature/**` (or manual `workflow_dispatch`), GitHub Actions runs `npm ci`, `npm run build` + `openapi.json` check, unit & integration tests, Docker build, and uploads `cookcraft-api-dist.zip`. Only on `main` after CI passes, CD publishes to GHCR, verifies the container `/health` endpoint, and optionally triggers Render deployment.
 
 ---
 

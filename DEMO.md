@@ -1,110 +1,88 @@
-# CookCraft API — Live Demo Guide
+# CookCraft API — CI/CD Live Demo Guide
 
-This guide walks through a clean 5-minute demonstration of **CookCraft API** from start to finish, including the website, Swagger UI, Postman, automated tests, Docker, and GitHub Actions CI/CD.
-
----
-
-## 1. Before You Start
-
-Open **PowerShell** (or VS Code Terminal) inside the `cookcraft-api` folder and make sure dependencies are installed:
-
-```powershell
-npm install
-```
-
-Confirm nothing else is already running on port `5000`. If it is, stop it first:
-
-```powershell
-Stop-Process -Id (Get-NetTCPConnection -LocalPort 5000 -State Listen).OwningProcess -Force
-```
+This guide walks through the live demonstration required by **Automating the API Lifecycle: Implementing CI/CD** — showing the pipeline run automatically, verify tests, publish the deployable artifact/image, and deploy a small change.
 
 ---
 
-## 2. Run the Automated Test Suite
+## 1. Show the Local Tests First (Unit + Integration)
 
-Show that all **10 automated API tests** pass against an isolated temporary SQLite database:
+In **PowerShell** inside `cookcraft-api`:
+
+```powershell
+npm run build
+npm run test:unit
+npm run test:integration
+```
+
+Or run everything together:
 
 ```powershell
 npm test
 ```
 
-Highlight what is tested:
-- Website (`/`), API info (`/api`), health check (`/health`), `/openapi.json`, and Swagger UI (`/api-docs`)
-- Full CRUD: `POST` (`201` + `Location` header), `GET`, `PUT`, `PATCH`, `DELETE`
-- Filtering (`category`), search (`search`), sorting (`sort`/`order`), and `/stats`
-- Validation and error handling (`400` bad UUID, empty `PATCH`, invalid JSON, bad query params, and `404` missing recipe/route)
+Point out:
+- **Unit tests (`tests/unit.test.js`)** test validation & error-handling logic directly (8 tests).
+- **Integration tests (`tests/recipes.test.js`)** test real HTTP requests against a temporary SQLite database (10 test groups).
 
 ---
 
-## 3. Start the Server
+## 2. Walk Through the CI/CD Configuration File
+
+Open `.github/workflows/ci-cd.yml` and explain the 3 phases:
+1. **Triggers:** Runs automatically on pushes to `main` and `feature/**`, pull requests to `main`, and manually via `workflow_dispatch`.
+2. **CI Job (`ci`):** Installs dependencies (`npm ci`), runs `npm run build` and verifies `openapi.json`, runs unit tests and integration tests, builds the Docker image, and uploads `cookcraft-api-dist.zip` as a deployable artifact.
+3. **CD Job (`cd`):** Gated by `needs: ci` and `if: github.ref == 'refs/heads/main'` — downloads the artifact, publishes the Docker image to **GitHub Container Registry (GHCR)**, starts the deployed container to run `/health` verification, and optionally triggers a **Render** deploy hook if `RENDER_DEPLOY_HOOK_URL` is set.
+
+---
+
+## 3. Demonstrate the Pipeline Deploying a Small Change
+
+1. Make a small, visible change — for example, in `src/app.js`, change the `/health` message or add a minor comment/version note (keep tests passing!).
+   *(Tip: if you change `/health`'s `"Server is healthy"` text, keep `"Server is healthy"` in the string so the test assertion and health check still pass!)*
+2. Commit and push to `main`:
+   ```powershell
+   git add .
+   git commit -m "Demo: trigger CI/CD pipeline with small change"
+   git push origin main
+   ```
+3. Open your GitHub repository → **Actions** tab → click the running **CookCraft API CI/CD** workflow:
+   - Show the **CI - Build, Test & Package Artifact** job turning green ✓.
+   - Show the **CD - Release, Deploy & Health Check** job starting *only after* CI passed.
+   - Open the workflow summary page and point out the uploaded **`cookcraft-api-dist`** artifact.
+   - Open the **Packages** tab on your repo/profile to show the published Docker image in **GHCR**.
+
+---
+
+## 4. Demonstrate Manual Trigger (`workflow_dispatch`)
+
+1. Go to GitHub → **Actions** tab → **CookCraft API CI/CD**.
+2. Click **Run workflow** → select **`main`** → click **Run workflow**.
+3. Show that the pipeline starts manually on demand.
+
+---
+
+## 5. Bonus: Demonstrate the Branch Gate (`feature/*` vs `main`)
+
+1. Create a feature branch and push:
+   ```powershell
+   git checkout -b feature/demo-check
+   git commit --allow-empty -m "Test CI-only on feature branch"
+   git push -u origin feature/demo-check
+   ```
+2. Open the **Actions** tab and show that **CI runs**, while **CD is skipped** because the branch is not `main`.
+3. Switch back to `main`:
+   ```powershell
+   git checkout main
+   ```
+
+---
+
+## 6. Bonus: Local Website & Swagger UI Check
 
 ```powershell
 npm run dev
 ```
 
-You should see:
-
-```text
-CookCraft website running at http://localhost:5000
-Recipes API available at http://localhost:5000/api/v1/recipes
-Swagger UI available at http://localhost:5000/api-docs
-```
-
-*(Optional)* Load sample recipes into `cookcraft.db` using the SQL scripts in `database/`:
-- Schema reference: `database/schema.sql`
-- Sample data (6 Filipino recipes): `database/seed.sql`
-
----
-
-## 4. Demo the Website & Swagger UI
-
-### A. CookCraft Recipe Manager Website
-1. Open **http://localhost:5000**.
-2. Point out the live stats cards (loaded from `GET /api/v1/recipes/stats`).
-3. Click **Add Recipe**, create **Chicken Adobo**, and show it immediately appears in the list.
-4. Use the **Search**, **Category filter**, and **Sort** dropdowns.
-5. Click a recipe to **View**, **Edit**, and **Delete** it.
-
-### B. Interactive Swagger UI (`/api-docs`)
-1. Open **http://localhost:5000/api-docs** (or click **API Docs** on the website).
-2. Expand **`POST /api/v1/recipes`** → **Try it out** → **Execute** → show `201 Created` and copy the returned UUID `id`.
-3. Expand **`GET /api/v1/recipes`** → show the saved recipe in the JSON response (`200 OK`).
-4. Expand **`GET /api/v1/recipes/stats`** → show `total`, `average_total_time_minutes`, and `by_category`.
-5. Expand **`PATCH /api/v1/recipes/{id}`** → paste the UUID, send `{"servings": 6}` → show `200 OK` with updated `servings` and `updated_at`.
-6. Expand **`DELETE /api/v1/recipes/{id}`** → paste the UUID → show `200 OK`, then call `GET /api/v1/recipes/{id}` again to prove it now returns `404 Not Found`.
-
----
-
-## 5. Demo the Postman Collection (Optional)
-
-1. Open **Postman**.
-2. Import `postman/cookcraft-api.postman_collection.json` and `postman/cookcraft-api.postman_environment.json`.
-3. Select the **CookCraft Local** environment.
-4. Run requests in order: **Create Recipe (POST)** automatically saves the new recipe's UUID into `{{recipeId}}`, so **Get by ID**, **PUT**, **PATCH**, and **DELETE** work without copy-pasting.
-
----
-
-## 6. Demo Docker (Optional)
-
-If Docker Desktop is installed:
-
-```powershell
-docker build -t cookcraft-api .
-docker run --rm -p 5000:5000 --name cookcraft-demo cookcraft-api
-```
-
-Then open **http://localhost:5000/health** or **http://localhost:5000/api-docs**. Press `Ctrl + C` to stop the container.
-
----
-
-## 7. Demo the GitHub Actions CI/CD Pipeline
-
-1. Open your GitHub repository in the browser.
-2. Click the **Actions** tab (or click the green checkmark next to your latest commit).
-3. Show the **CookCraft API CI** workflow steps:
-   - Checkout code & set up Node.js 22
-   - `npm ci` (clean dependency install)
-   - `npm test` (all 10 automated tests)
-   - `npm run export:openapi` check (`openapi.json` stays in sync with `src/docs/swagger.js`)
-   - Live server smoke test on `/health`, `/api`, `/api/v1/recipes`, and `/api-docs`
-   - Docker image build verification (`docker build -t cookcraft-api:ci .`)
+- **Website:** http://localhost:5000
+- **Swagger UI:** http://localhost:5000/api-docs
+- **Health Check:** http://localhost:5000/health
