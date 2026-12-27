@@ -1,0 +1,228 @@
+{
+  "info": {
+    "name": "CookCraft API",
+    "description": "Postman collection for testing CookCraft API (Node.js, Express, SQLite) — including health checks, full CRUD operations, filtering/search/sorting, recipe statistics, and error handling.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "recipeId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "API Welcome (GET /api)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api"
+          }
+        },
+        {
+          "name": "Health Check (GET /health)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "OpenAPI Spec (GET /openapi.json)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/openapi.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recipes CRUD",
+      "item": [
+        {
+          "name": "Create Recipe (POST)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "if (body && body.data && body.data.id) {",
+                  "  pm.collectionVariables.set('recipeId', body.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Chicken Adobo\",\n  \"description\": \"Classic Filipino savory dish braised in soy sauce, vinegar, and garlic.\",\n  \"category\": \"Dinner\",\n  \"ingredients\": [\n    \"1 kg chicken thighs\",\n    \"1/2 cup soy sauce\",\n    \"1/3 cup cane vinegar\",\n    \"6 cloves garlic, crushed\",\n    \"2 bay leaves\"\n  ],\n  \"instructions\": \"1. Marinate chicken in soy sauce and garlic for 30 minutes.\\n2. Simmer with bay leaves for 25 minutes.\\n3. Add vinegar and simmer uncovered for 10 more minutes.\",\n  \"prep_time\": 15,\n  \"cook_time\": 35,\n  \"servings\": 4\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/recipes"
+          }
+        },
+        {
+          "name": "Get All Recipes (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/recipes"
+          }
+        },
+        {
+          "name": "Filter, Search & Sort Recipes (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recipes?category=Dinner&search=adobo&sort=prep_time&order=asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "recipes"],
+              "query": [
+                { "key": "category", "value": "Dinner" },
+                { "key": "search", "value": "adobo" },
+                { "key": "sort", "value": "prep_time" },
+                { "key": "order", "value": "asc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Recipe Stats (GET /stats)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/recipes/stats"
+          }
+        },
+        {
+          "name": "Get Recipe by ID (GET /:id)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/recipes/{{recipeId}}"
+          }
+        },
+        {
+          "name": "Replace Recipe (PUT /:id)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pork Sinigang\",\n  \"description\": \"Comforting sour tamarind soup with tender pork belly and fresh vegetables.\",\n  \"category\": \"Dinner\",\n  \"ingredients\": [\n    \"750 g pork belly, cubed\",\n    \"1 pack tamarind soup mix\",\n    \"2 tomatoes, quartered\",\n    \"1 bunch kangkong\"\n  ],\n  \"instructions\": \"1. Boil pork belly with tomatoes until tender.\\n2. Stir in tamarind soup mix.\\n3. Add kangkong and cook 2 more minutes.\",\n  \"prep_time\": 20,\n  \"cook_time\": 45,\n  \"servings\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/recipes/{{recipeId}}"
+          }
+        },
+        {
+          "name": "Partially Update Recipe (PATCH /:id)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"servings\": 6,\n  \"cook_time\": 40\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/recipes/{{recipeId}}"
+          }
+        },
+        {
+          "name": "Delete Recipe (DELETE /:id)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/recipes/{{recipeId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Cases",
+      "item": [
+        {
+          "name": "Invalid UUID (400 Bad Request)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/recipes/not-a-uuid"
+          }
+        },
+        {
+          "name": "Missing Recipe (404 Not Found)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/recipes/550e8400-e29b-41d4-a716-446655440000"
+          }
+        },
+        {
+          "name": "Invalid Payload (400 Bad Request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"   \",\n  \"ingredients\": [],\n  \"prep_time\": -5,\n  \"servings\": 0\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/recipes"
+          }
+        },
+        {
+          "name": "Empty PATCH Body (400 Bad Request)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/v1/recipes/{{recipeId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
