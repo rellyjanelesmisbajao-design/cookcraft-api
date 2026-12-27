@@ -1,0 +1,27 @@
+{
+  "name": "cookcraft-api",
+  "version": "1.0.0",
+  "description": "CookCraft API - A RESTful Recipe Management System built with Node.js, Express, SQLite, and Swagger/OpenAPI.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/recipes.test.js",
+    "export:openapi": "node scripts/export-openapi.js"
+  },
+  "keywords": [
+    "rest-api",
+    "express",
+    "sqlite",
+    "recipes",
+    "swagger",
+    "openapi"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "swagger-ui-express": "^5.0.1"
+  }
+}

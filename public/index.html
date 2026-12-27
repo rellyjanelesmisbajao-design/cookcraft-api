@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CookCraft — Recipe Manager</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/>
+            <line x1="6" y1="17" x2="18" y2="17"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">CookCraft</h1>
+          <p class="brand-subtitle">Recipe Management System</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="/api-docs" class="btn btn-ghost" target="_blank" rel="noopener">API Docs</a>
+        <button id="openAddBtn" class="btn btn-primary" type="button">+ Add Recipe</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="stats-strip" aria-label="Recipe statistics">
+      <div class="stat-card">
+        <span class="stat-label">Total Recipes</span>
+        <span class="stat-value" id="statTotal">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Avg. Total Time</span>
+        <span class="stat-value" id="statAvgTime">0 min</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Categories</span>
+        <span class="stat-value" id="statCategories">0</span>
+      </div>
+    </section>
+
+    <section class="toolbar" aria-label="Search and filter recipes">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="searchInput" type="search" placeholder="Search recipes by name or description..." aria-label="Search recipes" />
+      </div>
+
+      <select id="categoryFilter" aria-label="Filter by category">
+        <option value="">All Categories</option>
+        <option value="Breakfast">Breakfast</option>
+        <option value="Lunch">Lunch</option>
+        <option value="Dinner">Dinner</option>
+        <option value="Dessert">Dessert</option>
+        <option value="Snack">Snack</option>
+        <option value="Beverage">Beverage</option>
+      </select>
+
+      <select id="sortSelect" aria-label="Sort recipes">
+        <option value="created_at:desc">Newest First</option>
+        <option value="created_at:asc">Oldest First</option>
+        <option value="name:asc">Name (A–Z)</option>
+        <option value="name:desc">Name (Z–A)</option>
+        <option value="prep_time:asc">Shortest Prep Time</option>
+        <option value="cook_time:asc">Shortest Cook Time</option>
+        <option value="servings:desc">Most Servings</option>
+      </select>
+    </section>
+
+    <section id="recipeGrid" class="recipe-grid" aria-live="polite"></section>
+
+    <section id="emptyState" class="empty-state hidden">
+      <h2>No recipes found</h2>
+      <p id="emptyMessage">Start building your collection by adding your first recipe.</p>
+      <button id="emptyAddBtn" class="btn btn-primary" type="button">+ Add Your First Recipe</button>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>CookCraft API v1.0.0 — Powered by Node.js, Express &amp; SQLite</span>
+      <div class="footer-links">
+        <a href="/api/v1/recipes" target="_blank" rel="noopener">JSON API</a>
+        <a href="/api-docs" target="_blank" rel="noopener">Swagger UI</a>
+        <a href="/health" target="_blank" rel="noopener">Health</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Add / Edit Recipe Modal -->
+  <div id="formModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="formModalTitle">Add Recipe</h2>
+        <button id="closeFormBtn" class="icon-btn" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="recipeForm" novalidate>
+        <div id="formErrorBox" class="error-banner hidden" role="alert"></div>
+
+        <div class="form-row two-col">
+          <label class="field">
+            <span>Recipe Name *</span>
+            <input id="recipeName" name="name" type="text" maxlength="150" placeholder="e.g., Chicken Adobo" required />
+          </label>
+          <label class="field">
+            <span>Category *</span>
+            <input id="recipeCategory" name="category" list="categoryOptions" maxlength="60" placeholder="e.g., Dinner" required />
+            <datalist id="categoryOptions">
+              <option value="Breakfast"></option>
+              <option value="Lunch"></option>
+              <option value="Dinner"></option>
+              <option value="Dessert"></option>
+              <option value="Snack"></option>
+              <option value="Beverage"></option>
+            </datalist>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Description *</span>
+          <textarea id="recipeDescription" name="description" rows="2" maxlength="1000" placeholder="Short summary describing the dish..." required></textarea>
+        </label>
+
+        <div class="form-row three-col">
+          <label class="field">
+            <span>Prep Time (min) *</span>
+            <input id="recipePrep" name="prep_time" type="number" min="0" max="10080" step="1" placeholder="15" required />
+          </label>
+          <label class="field">
+            <span>Cook Time (min) *</span>
+            <input id="recipeCook" name="cook_time" type="number" min="0" max="10080" step="1" placeholder="35" required />
+          </label>
+          <label class="field">
+            <span>Servings *</span>
+            <input id="recipeServings" name="servings" type="number" min="1" max="1000" step="1" placeholder="4" required />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Ingredients * <small>(one ingredient per line)</small></span>
+          <textarea id="recipeIngredients" name="ingredients" rows="4" placeholder="1 kg chicken thighs&#10;1/2 cup soy sauce&#10;1/3 cup cane vinegar" required></textarea>
+        </label>
+
+        <label class="field">
+          <span>Instructions *</span>
+          <textarea id="recipeInstructions" name="instructions" rows="4" maxlength="5000" placeholder="1. Marinate chicken in soy sauce and garlic.&#10;2. Simmer until tender." required></textarea>
+        </label>
+
+        <div class="modal-footer">
+          <button id="cancelFormBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="saveRecipeBtn" class="btn btn-primary" type="submit">Save Recipe</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Recipe Details Modal -->
+  <div id="viewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="viewTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span id="viewCategory" class="badge"></span>
+          <h2 id="viewTitle" class="view-title"></h2>
+        </div>
+        <button id="closeViewBtn" class="icon-btn" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="view-body">
+        <p id="viewDescription" class="view-description"></p>
+
+        <div class="view-meta">
+          <div><span class="meta-label">Prep Time</span><strong id="viewPrep"></strong></div>
+          <div><span class="meta-label">Cook Time</span><strong id="viewCook"></strong></div>
+          <div><span class="meta-label">Total Time</span><strong id="viewTotal"></strong></div>
+          <div><span class="meta-label">Servings</span><strong id="viewServings"></strong></div>
+        </div>
+
+        <h3>Ingredients</h3>
+        <ul id="viewIngredients" class="ingredient-list"></ul>
+
+        <h3>Instructions</h3>
+        <div id="viewInstructions" class="instructions-box"></div>
+
+        <p id="viewDates" class="view-dates"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="viewEditBtn" class="btn btn-ghost" type="button">Edit Recipe</button>
+        <button id="viewCloseFooterBtn" class="btn btn-primary" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="deleteModalTitle">Delete Recipe</h2>
+        <button id="closeDeleteBtn" class="icon-btn" type="button" aria-label="Close modal">&times;</button>
+      </div>
+      <p class="delete-copy">Are you sure you want to permanently delete <strong id="deleteRecipeName"></strong>? This cannot be undone.</p>
+      <div class="modal-footer">
+        <button id="cancelDeleteBtn" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="confirmDeleteBtn" class="btn btn-danger" type="button">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
