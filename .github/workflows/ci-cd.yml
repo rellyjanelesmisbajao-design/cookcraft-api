@@ -1,0 +1,138 @@
+name: CookCraft API CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    name: CI - Build, Test & Package Artifact
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and verify OpenAPI spec
+        run: |
+          npm run build
+          git diff --exit-code openapi.json
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Run integration tests
+        run: npm run test:integration
+
+      - name: Build Docker image
+        run: docker build -t cookcraft-api:ci .
+
+      - name: Create zipped deployable artifact
+        run: |
+          mkdir -p dist
+          zip -r dist/cookcraft-api-dist.zip \
+            src public scripts database postman openapi.json package.json package-lock.json Dockerfile .dockerignore .env.example README.md
+
+      - name: Upload deployable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cookcraft-api-dist
+          path: dist/cookcraft-api-dist.zip
+          retention-days: 14
+
+  cd:
+    name: CD - Release, Deploy & Health Check
+    runs-on: ubuntu-latest
+    needs: ci
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download verified CI artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cookcraft-api-dist
+          path: dist
+
+      - name: Set lowercase image name
+        id: image
+        run: |
+          IMAGE="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          echo "name=${IMAGE}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image to GHCR
+        run: |
+          docker build -t "${{ steps.image.outputs.name }}:latest" -t "${{ steps.image.outputs.name }}:${{ github.sha }}" .
+          docker push "${{ steps.image.outputs.name }}:latest"
+          docker push "${{ steps.image.outputs.name }}:${{ github.sha }}"
+
+      - name: Deploy container and run health check verification
+        run: |
+          docker run -d --name cookcraft-cd -p 5000:5000 "${{ steps.image.outputs.name }}:${{ github.sha }}"
+          trap 'docker logs cookcraft-cd || true; docker rm -f cookcraft-cd || true' EXIT
+
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:5000/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -sf http://127.0.0.1:5000/health | grep -q "Server is healthy"
+          curl -sf http://127.0.0.1:5000/api | grep -q "CookCraft API"
+          curl -sf http://127.0.0.1:5000/api/v1/recipes | grep -q '"success":true'
+          curl -sf http://127.0.0.1:5000/api-docs/ | grep -qi "swagger"
+          echo "Container deployment and health check verification passed."
+
+      - name: Trigger Render deployment (optional)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          LIVE_APP_URL: ${{ secrets.LIVE_APP_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret not set — skipping Render deploy (GHCR image already published and verified)."
+            exit 0
+          fi
+
+          curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Triggered Render deployment hook."
+
+          if [ -n "$LIVE_APP_URL" ]; then
+            for i in $(seq 1 24); do
+              if curl -sf "${LIVE_APP_URL%/}/health" > /dev/null; then
+                echo "Live Render health check passed: ${LIVE_APP_URL%/}/health"
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "Live Render health check timed out for ${LIVE_APP_URL%/}/health"
+            exit 1
+          fi

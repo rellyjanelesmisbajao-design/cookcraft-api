@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test tests/recipes.test.js",
+    "test": "node --test tests/unit.test.js tests/recipes.test.js",
+    "test:unit": "node --test tests/unit.test.js",
+    "test:integration": "node --test tests/recipes.test.js",
+    "build": "node --check src/server.js && node --check src/app.js && node --check src/controllers/recipeController.js && node --check src/middleware/validateRecipe.js && node --check src/middleware/errorHandler.js && node --check src/db/database.js && node --check src/routes/recipeRoutes.js && node scripts/export-openapi.js",
     "export:openapi": "node scripts/export-openapi.js"
   },
   "keywords": [
